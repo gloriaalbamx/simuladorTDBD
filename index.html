@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>BUPA - Simulación de Decisión Estratégica (Kahoot-like)</title>
+  <!-- Tailwind -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .fade-in { animation: fadeIn .4s ease-in-out; }
+    @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)}}
+    .decision-button{display:flex;align-items:center;justify-content:flex-start;text-align:left;padding:1rem;border-radius:.75rem;transition:all .2s;border:1px solid transparent;cursor:pointer}
+    .decision-button:hover{transform:translateY(-2px);box-shadow:0 6px 16px rgba(0,0,0,.08)}
+    .theory-slide{background-color:#0d1846;color:#fff;padding:1.25rem;border-radius:.75rem}
+    .theory-slide h3{color:#0079c8;font-weight:700;font-size:1.25rem;border-bottom:2px solid #0079c8;padding-bottom:.25rem}
+    .data-table{width:100%;border-collapse:collapse;margin-top:1rem}
+    .data-table th,.data-table td{border:1px solid #e2e8f0;padding:.75rem;text-align:left}
+    .data-table th{background:#f7fafc;font-weight:600}
+    .tag{background:#eef2ff;color:#4338ca;border:1px solid #c7d2fe;border-radius:9999px;padding:.25rem .6rem;font-size:.75rem}
+  </style>
+</head>
+<body class="bg-gray-100 min-h-screen p-4 flex items-center justify-center">
+
+  <div class="w-full max-w-5xl bg-white rounded-2xl shadow-xl overflow-hidden">
+
+    <!-- PANTALLA INICIAL -->
+    <div id="mode-screen" class="p-8 md:p-10">
+      <h1 class="text-3xl font-bold text-blue-800">Toma de decisiones basadas en datos</h1>
+      <p class="text-gray-600 mt-2">Simulación tipo “Kahoot” con lobby de participantes y leaderboard.</p>
+
+      <div class="mt-6 grid md:grid-cols-2 gap-4">
+        <div class="p-5 rounded-xl border">
+          <h2 class="text-xl font-semibold text-gray-800">Crear sala (anfitrión)</h2>
+          <p class="text-gray-600 text-sm mt-1">Genera un código y comparte con los participantes.</p>
+          <div class="mt-4">
+            <button id="host-create-room" class="w-full bg-blue-600 text-white font-semibold py-3 rounded-lg hover:bg-blue-700 transition">
+              Crear sala
+            </button>
+          </div>
+        </div>
+        <div class="p-5 rounded-xl border">
+          <h2 class="text-xl font-semibold text-gray-800">Unirse a sala (participante)</h2>
+          <p class="text-gray-600 text-sm mt-1">Ingresa tu nombre y el código de la sala.</p>
+          <div class="mt-4 space-y-3">
+            <input id="join-name" type="text" placeholder="Tu nombre..." class="w-full border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 p-3">
+            <input id="join-code" type="text" placeholder="Código de sala (6 letras)" maxlength="6" class="w-full uppercase border-gray-300 rounded-lg shadow-sm focus:border-blue-500 focus:ring-blue-500 p-3">
+            <button id="join-room" class="w-full bg-green-600 text-white font-semibold py-3 rounded-lg hover:bg-green-700 transition">
+              Unirme
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-6">
+        <div class="flex items-center gap-2 text-sm text-gray-600">
+          <span class="tag">Fecha: 21 de agosto</span>
+          <span class="tag">Horario: 9:00–12:00 (incluye 10 min break)</span>
+          <span class="tag">Participantes: Ecuador, España, R. Dominicana, EE.UU.</span>
+        </div>
+      </div>
+
+      <div class="mt-6 text-sm text-gray-500">
+        Páginas de referencia:
+        <a href="https://www.bupaglobal.com/es" target="_blank" class="text-blue-700 underline">bupaglobal.com</a> ·
+        <a href="https://www.bupasalud.com.mx/" target="_blank" class="text-blue-700 underline">bupasalud.com.mx</a>
+      </div>
+    </div>
+
+    <!-- LOBBY HOST -->
+    <div id="host-lobby" class="hidden p-8 md:p-10">
+      <div class="flex items-start justify-between">
+        <div>
+          <h2 class="text-2xl font-bold text-blue-800">Sala creada</h2>
+          <p class="text-gray-600">Comparte este código con los participantes:</p>
+          <div class="mt-2">
+            <span class="text-3xl font-extrabold tracking-widest text-blue-700" id="room-code-host">------</span>
+          </div>
+          <p class="mt-3 text-sm text-gray-500">Participantes conectados:</p>
+        </div>
+        <div class="text-right">
+          <button id="host-start" class="bg-green-600 text-white font-semibold py-3 px-5 rounded-lg hover:bg-green-700 transition disabled:opacity-50" disabled>
+            Iniciar simulación
+          </button>
+          <div class="mt-2 text-xs text-gray-500" id="host-ready-tip"></div>
+        </div>
+      </div>
+      <ul id="host-participant-list" class="mt-4 grid md:grid-cols-2 gap-2"></ul>
+      <div class="mt-6">
+        <button id="host-cancel" class="text-gray-600 underline">Cancelar sala</button>
+      </div>
+    </div>
+
+    <!-- LOBBY PARTICIPANTE -->
+    <div id="participant-lobby" class="hidden p-8 md:p-10">
+      <h2 class="text-2xl font-bold text-blue-800">Esperando que el anfitrión inicie…</h2>
+      <p class="text-gray-600">Tu nombre: <span id="participant-name-wait" class="font-semibold"></span></p>
+      <p class="text-gray-600">Sala: <span id="room-code-wait" class="font-mono"></span></p>
+      <div class="mt-4">
+        <ul id="participant-list" class="grid md:grid-cols-2 gap-2"></ul>
+      </div>
+      <div class="mt-6">
+        <button id="leave-room" class="text-gray-600 underline">Salir de la sala</button>
+      </div>
+    </div>
+
+    <!-- SIMULACIÓN -->
+    <div id="simulation-container" class="hidden">
+      <header class="bg-blue-800 p-6 flex justify-between items-center">
+        <div>
+          <h1 class="text-2xl md:text-3xl font-bold text-white">Proyecto Bienestar Global</h1>
+          <p id="participant-name" class="text-blue-200 mt-1">Participante</p>
+          <p id="room-label" class="text-blue-200 text-xs"></p>
+        </div>
+        <div id="score-container" class="text-right">
+          <span class="text-blue-200 text-sm">Puntaje de Liderazgo</span>
+          <p id="score-display" class="text-white font-bold text-3xl">0</p>
+        </div>
+      </header>
+      <main class="p-8 md:p-10">
+        <div id="scenario-node" class="fade-in"></div>
+        <div id="data-hub-container" class="mt-6"></div>
+        <div id="options-container" class="mt-8 grid gap-4"></div>
+        <div id="leaderboard-container" class="mt-8 hidden">
+          <h2 class="text-2xl font-bold text-center text-blue-800">Tabla de Posiciones</h2>
+          <canvas id="leaderboard-chart"></canvas>
+        </div>
+      </main>
+    </div>
+
+  </div>
+
+  <!-- ================= FIREBASE (TU CONFIG YA INTEGRADA) ================= -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-app.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
+    import { getFirestore, doc, setDoc, getDoc, deleteDoc, collection, addDoc, onSnapshot, updateDoc } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
+
+    // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyCZpzx_tyCYySJ3YsGg2ekVVq8WxxHtkeo",
+  authDomain: "simuladortdbd.firebaseapp.com",
+  projectId: "simuladortdbd",
+  storageBucket: "simuladortdbd.firebasestorage.app",
+  messagingSenderId: "192041009359",
+  appId: "1:192041009359:web:5ff28d27cddf14094837ba",
+  measurementId: "G-64D6LML1B9"
+};
+
+    // Inicialización
+    const app = initializeApp(firebaseConfig);
+    const db  = getFirestore(app);
+    const auth = getAuth(app);
+
+    // =============== DOM ===============
+    const modeScreen = document.getElementById('mode-screen');
+
+    const hostLobby = document.getElementById('host-lobby');
+    const hostCodeEl = document.getElementById('room-code-host');
+    const hostListEl = document.getElementById('host-participant-list');
+    const hostStartBtn = document.getElementById('host-start');
+    const hostCancelBtn = document.getElementById('host-cancel');
+    const hostReadyTip = document.getElementById('host-ready-tip');
+
+    const joinName = document.getElementById('join-name');
+    const joinCode = document.getElementById('join-code');
+
+    const participantLobby = document.getElementById('participant-lobby');
+    const participantNameWait = document.getElementById('participant-name-wait');
+    const roomCodeWait = document.getElementById('room-code-wait');
+    const participantListEl = document.getElementById('participant-list');
+
+    const simulationContainer = document.getElementById('simulation-container');
+    const participantNameDisplay = document.getElementById('participant-name');
+    const roomLabel = document.getElementById('room-label');
+    const scenarioNodeContainer = document.getElementById('scenario-node');
+    const optionsContainer = document.getElementById('options-container');
+    const dataHubContainer = document.getElementById('data-hub-container');
+    const scoreDisplay = document.getElementById('score-display');
+    const leaderboardContainer = document.getElementById('leaderboard-container');
+    const leaderboardChartCanvas = document.getElementById('leaderboard-chart');
+    let leaderboardChart;
+
+    const hostCreateBtn = document.getElementById('host-create-room');
+    const joinBtn = document.getElementById('join-room');
+    const leaveRoomBtn = document.getElementById('leave-room');
+
+    // =============== ESTADO ===============
+    let userId = null;
+    let currentRoomCode = null;
+    let isHost = false;
+    let displayName = null;
+    let participantDocId = null;
+
+    let simulationState = {};
+
+    // Aux
+    function generateRoomCode() {
+      const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+      let code = '';
+      for(let i=0;i<6;i++) code += letters[Math.floor(Math.random()*letters.length)];
+      return code;
+    }
+    async function ensureAuth() {
+      if (!auth.currentUser) {
+        await signInAnonymously(auth);
+      }
+      userId = auth.currentUser?.uid ?? null;
+      return !!userId;
+    }
+
+    // -------------------------------
+    // CONTENIDO DE LA SIMULACIÓN
+    // -------------------------------
+    const storyNodes = [
+      { 
+        id: 1, 
+        title: 'Decisión 1: La Estrategia Inicial', 
+        text: 'El mercado de la salud está en plena efervescencia. Nuestro principal competidor, Vitalia Health, acaba de inaugurar sus "Vitalia Hubs" de lujo. Tienes un fondo estratégico de $2 millones. ¿Qué haces?',
+        options: [ 
+          { text: 'Lanzar programa digital de salud mental basado en datos y ROI.', nextNode: 2, points: 10, style: 'data-driven' }, 
+          { text: 'Responder con centros de fitness premium (reacción a competencia).', nextNode: 100, points: -5, style: 'intuitive' },
+          { text: 'Invertir $200k en un estudio de mercado de 3 meses.', nextNode: 105, points: 0, style: 'cautious' }
+        ],
+        data: { title: 'Análisis Adicional', optionA: { title: 'Datos para Salud Mental Digital', points: [ { title: 'Mercado Externo', text: 'Crecimiento del <strong>300%</strong> en demanda.' }, { title: 'Datos Internos', text: 'El <strong>45%</strong> de costos médicos ligados a estrés/ansiedad.' }, { title: 'Modelo ROI', text: 'Proyección ROI <strong>25%</strong> en 3 años.' } ] }, optionB: { title: 'Datos para Fitness', points: [ { title: 'Percepción de Marca', text: 'Clientes asocian BUPA con “presencia física premium”.' }, { title: 'Competencia', text: 'Vitalia con prensa positiva por centros.' }, { title: 'Focus Group', text: 'Deseo por beneficios tangibles/visibles.' } ] } } 
+      },
+      { id: 2, title: 'Análisis de Consecuencia', text: 'Buena elección basada en datos. Alineas inversión con tendencia de alto impacto.', isConsequence: true, nextNode: 300 },
+      { id: 100, title: 'Análisis de Consecuencia', text: 'Decisión arriesgada por intuición. Sin ROI claro.', isConsequence: true, nextNode: 300 },
+      { id: 105, title: 'Análisis de Consecuencia', text: 'Decisión segura, pero lenta: la competencia gana cuota en 3 meses.', isConsequence: true, nextNode: 300 },
+      { id: 300, isTheorySlide: true, title: 'Lección 1: Datos vs. Intuición', points: ['Basadas en Datos: objetivas y escalables.','Intuitivas: subjetivas y sesgadas.','Objetivo: enriquecer la intuición con datos.'], nextNode: 201 },
+
+      { id: 201, title: 'Decisión 2: Fuentes de Datos', text: '¿Qué fuentes priorizas para el caso de negocio?', options: [
+        { text: 'Combinar internas (costos, clientes) y externas (mercado).', nextNode: 202, points: 10, style: 'balanced' },
+        { text: 'Solo internas.', nextNode: 101, points: 0, style: 'cautious' },
+        { text: 'Solo un reporte externo de tendencias.', nextNode: 101, points: -5, style: 'impulsive' }
+      ]},
+      { id: 202, title: 'Análisis de Consecuencia', text: 'Visión 360° con fuentes combinadas.', isConsequence: true, nextNode: 301 },
+      { id: 101, title: 'Análisis de Consecuencia', text: 'Visión parcial con puntos ciegos.', isConsequence: true, nextNode: 301 },
+      { id: 301, isTheorySlide: true, title: 'Lección 2: Fuentes Internas y Externas', points: ['Internas: alta relevancia.','Externas: dan contexto, verificar calidad.','Estrategia: externas para tendencias, internas para validar.'], nextNode: 203 },
+
+      { id: 203, title: 'Decisión 3: Atención al Detalle', text: 'Un analista reporta “algo raro” en proyecciones. ¿Qué haces?',
+        table: { headers: ['Región','Usuarios','CAC','ROI'], rows: [['Norteamérica','250,000','$4.50','28%'],['LatAm','400,000','$2.80','35%'],['Europa','320,000','$3.10','5%'],['Asia','150,000','$5.20','22%']] },
+        options: [
+          { text: 'Analizar la tabla juntos para detectar el problema.', nextNode: 204, points: 15, style: 'analytical-leader' },
+          { text: 'Pedir que lo vea el analista y te avise.', nextNode: 209, points: 5, style: 'delegative' },
+          { text: 'Ir con los totales “que están bien”.', nextNode: 102, points: -10, style: 'authoritative' }
+        ]
+      },
+      { id: 204, title: 'Análisis de Consecuencia', text: 'Liderazgo que inspira: aseguras calidad y enseñas rigor.', isConsequence: true, nextNode: 302 },
+      { id: 209, title: 'Análisis de Consecuencia', text: 'Delegas bien, pero pierdes oportunidad crítica de guiar.', isConsequence: true, nextNode: 302 },
+      { id: 102, title: 'Análisis de Consecuencia', text: 'Detectan inconsistencia en comité; debilita argumento.', isConsequence: true, nextNode: 302 },
+      { id: 302, isTheorySlide: true, title: 'Lección 3: Calidad de Datos y Confianza', points: ['Validación continua y atención al detalle.','Entorno seguro para señalar errores.','Involucrarse en revisiones críticas.'], nextNode: 205 },
+
+      { id: 205, title: 'Decisión 4: Herramientas de Análisis', text: '¿Qué herramienta propones?',
+        options: [
+          { text: 'Híbrido: Excel para explorar + dashboard BI para dirección.', nextNode: 208, points: 15, style: 'empowering' },
+          { text: 'Estandarizar en BI (Power BI/Tableau).', nextNode: 206, points: 5, style: 'strategic' },
+          { text: 'Seguir solo con Excel.', nextNode: 103, points: 0, style: 'traditional' }
+        ]
+      },
+      { id: 208, title: 'Análisis de Consecuencia', text: 'Maximizas eficiencia y claridad estratégica.', isConsequence: true, nextNode: 303 },
+      { id: 206, title: 'Análisis de Consecuencia', text: 'Buena decisión; hay curva de aprendizaje.', isConsequence: true, nextNode: 303 },
+      { id: 103, title: 'Análisis de Consecuencia', text: 'Reportes estáticos y consolidación lenta.', isConsequence: true, nextNode: 303 },
+      { id: 303, isTheorySlide: true, title: 'Lección 4: Modelos Predictivos', points: ['Predictivos: predicen resultados.','Prescriptivos: recomiendan acciones.','Herramientas: BI + Python/R para complejidad.'], nextNode: 207 },
+
+      { id: 207, title: 'Decisión 5: Integración Estratégica', text: '¿Cómo lo vuelves “modo de operar”?',
+        options: [
+          { text: 'Dashboard estratégico y equipo de análisis reportando a Dirección.', nextNode: 999, points: 10, style: 'communicator' },
+          { text: 'Pedir a cada área una sección “datos” en reportes trimestrales.', nextNode: 999, points: -5, style: 'exhaustive' }
+        ]
+      },
+      { id: 999, isEnd: true }
+    ];
+
+    function shuffleArray(array) {
+      for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+      }
+    }
+
+    function createButton(text, onClick, color='blue') {
+      const element = document.createElement('a'); element.href="#";
+      const cfg = { blue:'bg-blue-600 text-white hover:bg-blue-700', green:'bg-green-600 text-white hover:bg-green-700', gray:'bg-gray-500 text-white hover:bg-gray-600 mt-2', 'gray-outline':'bg-white text-gray-700 hover:bg-gray-50 border border-gray-300' };
+      element.className = `decision-button w-full font-semibold shadow-sm ${cfg[color]}`;
+      element.innerHTML = `<span>${text}</span>`;
+      element.onclick = (e)=>{ e.preventDefault(); onClick(); };
+      element.setAttribute('role','button'); element.setAttribute('tabindex','0');
+      element.onkeydown = (e)=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); onClick(); }};
+      return element;
+    }
+
+    function generateFinalContent(score){
+      if (score >= 55) return {title:'¡Éxito Estratégico!', text:'Transformaste la forma de decidir en BUPA. Te asignan la Oficina de Estrategia y Datos.'};
+      if (score > 25)  return {title:'Proyecto Aprobado con Observaciones', text:'Aprobado con seguimiento; demostraste potencial.'};
+      return {title:'Proyecto en Revisión', text:'Se solicita revisión adicional por decisiones arriesgadas.'};
+    }
+
+    function generatePersonalizedReport() {
+      const maxScore = 65;
+      const path = simulationState.path;
+      const styleCounts = path.reduce((a,s)=> (a[s]=(a[s]||0)+1, a), {});
+      let dominantStyle = 'balanced';
+      if (Object.keys(styleCounts).length>0) {
+        dominantStyle = Object.keys(styleCounts).reduce((a,b)=> styleCounts[a]>styleCounts[b]?a:b);
+      }
+      const map = {
+        'analytical-leader':'Fuerte análisis crítico y aseguramiento de calidad.',
+        'empowering':'Empoderas al equipo con herramientas y claridad estratégica.',
+        'data-driven':'Priorizas datos cuantitativos para decidir.',
+        'intuitive':'Te apoyas en experiencia; valida con datos para reducir riesgo.',
+        'delegative':'Confías en el equipo; cuida involucrarte en puntos críticos.',
+        'authoritative':'Rápido bajo presión; equilibra con validación de datos.',
+        'balanced':'Combinas fuentes para decisiones robustas.',
+        'communicator':'Sabes que cómo presentas los datos importa.',
+        'cautious':'Minimizas riesgo investigando antes de actuar.'
+      };
+      let scoreText = '';
+      if(simulationState.score >= 55) scoreText = `<p class="font-semibold text-green-700">Puntaje: ${simulationState.score} / ${maxScore}.</p>`;
+      else if (simulationState.score > 25) scoreText = `<p class="font-semibold text-blue-700">Puntaje: ${simulationState.score} / ${maxScore}.</p>`;
+      else scoreText = `<p class="font-semibold text-red-700">Puntaje: ${simulationState.score} / ${maxScore}.</p>`;
+      return `<div class="mt-6 p-4 bg-gray-50 rounded-lg border">
+        <h3 class="font-bold text-gray-800">Reporte de Liderazgo para ${simulationState.name}</h3>
+        ${scoreText}
+        <p class="mt-2 text-gray-600"><strong>Estilo dominante:</strong> ${map[dominantStyle]||'Equilibrado y adaptable.'}</p>
+      </div>`;
+    }
+
+    function showData(nodeId) {
+      const node = storyNodes.find(n=>n.id===nodeId);
+      if (!node || !node.data) return;
+      dataHubContainer.innerHTML = '';
+      let content = `<div class="fade-in space-y-6">`;
+      content += `<div><h3 class="text-lg font-bold text-blue-800 border-b-2 border-blue-200 pb-2 mb-4">${node.data.optionA.title}</h3><div class="grid md:grid-cols-3 gap-4">`;
+      node.data.optionA.points.forEach(p=> content += `<div class="bg-blue-50 p-4 rounded-lg border border-blue-200"><h4 class="font-semibold text-blue-900">${p.title}</h4><p class="text-sm text-blue-700 mt-1">${p.text}</p></div>`);
+      content += `</div></div>`;
+      content += `<div><h3 class="text-lg font-bold text-gray-800 border-b-2 border-gray-200 pb-2 mb-4">${node.data.optionB.title}</h3><div class="grid md:grid-cols-3 gap-4">`;
+      node.data.optionB.points.forEach(p=> content += `<div class="bg-gray-50 p-4 rounded-lg border border-gray-200"><h4 class="font-semibold text-gray-900">${p.title}</h4><p class="text-sm text-gray-700 mt-1">${p.text}</p></div>`);
+      content += `</div></div></div>`;
+      dataHubContainer.innerHTML = content;
+
+      simulationState.dataShown[nodeId] = true;
+      updateScore(5, 'analytical');
+      showNode(nodeId);
+    }
+
+    function showNode(nodeId) {
+      const node = storyNodes.find(n=>n.id===nodeId);
+      if (!node) return;
+
+      scenarioNodeContainer.innerHTML = '';
+      optionsContainer.innerHTML = '';
+      if(!simulationState.dataShown[nodeId]) { dataHubContainer.innerHTML = ''; }
+
+      if (node.isTheorySlide) {
+        let slideHTML = `<div class="theory-slide fade-in"><h3>${node.title}</h3><ul class="list-disc ml-5 space-y-1 mt-2">`;
+        node.points.forEach(pt=> slideHTML += `<li>${pt}</li>`);
+        slideHTML += `</ul></div>`;
+        scenarioNodeContainer.innerHTML = slideHTML;
+        optionsContainer.appendChild(createButton('Continuar', ()=> showNode(node.nextNode), 'green'));
+        return;
+      }
+
+      if (node.isEnd) {
+        const final = generateFinalContent(simulationState.score);
+        const report = generatePersonalizedReport();
+        scenarioNodeContainer.innerHTML = `<div class="flex items-start space-x-4"><div class="text-4xl">🏁</div><div><h2 class="text-xl font-semibold">${final.title}</h2><p class="mt-2 text-gray-600">${final.text}</p>${report}</div></div>`;
+
+        if (currentRoomCode) {
+          leaderboardContainer.classList.remove('hidden');
+          displayLeaderboard(currentRoomCode);
+        }
+
+        optionsContainer.appendChild(createButton('Volver al inicio', ()=>{
+          location.reload();
+        }, 'gray'));
+
+        const titleElement = scenarioNodeContainer.querySelector('h2');
+        const score = simulationState.score;
+        if (score >= 55) titleElement.className = 'text-xl font-semibold text-green-700';
+        else if (score > 25) titleElement.className = 'text-xl font-semibold text-blue-700';
+        else titleElement.className = 'text-xl font-semibold text-red-700';
+        return;
+      }
+
+      scenarioNodeContainer.innerHTML = `<div class="flex items-start space-x-4"><div class="text-4xl">🧑‍💼</div><div><h2 class="text-xl font-semibold text-gray-800">${node.title}</h2><p class="mt-2 text-gray-600">${node.text}</p></div></div>`;
+
+      if (node.table) {
+        let tableHTML = `<table class="data-table"><thead><tr>`;
+        node.table.headers.forEach(h=> tableHTML += `<th>${h}</th>`);
+        tableHTML += `</tr></thead><tbody>`;
+        node.table.rows.forEach(r=>{
+          tableHTML += `<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`;
+        });
+        tableHTML += `</tbody></table>`;
+        dataHubContainer.innerHTML = tableHTML;
+      }
+
+      if (node.data && !simulationState.dataShown[nodeId]) {
+        optionsContainer.appendChild(createButton('📊 Solicitar más datos', ()=> showData(node.id), 'gray-outline'));
+        const hr = document.createElement('hr'); hr.className='my-2'; optionsContainer.appendChild(hr);
+      }
+
+      if (node.options) {
+        const opts = [...node.options]; shuffleArray(opts);
+        opts.forEach(opt=>{
+          const btn = createButton(opt.text, async ()=>{
+            await updateScore(opt.points, opt.style);
+            showNode(opt.nextNode);
+          }, 'blue');
+          optionsContainer.appendChild(btn);
+        });
+      }
+
+      if (node.isConsequence) {
+        optionsContainer.appendChild(createButton('Ver Resumen Teórico', ()=> showNode(node.nextNode), 'green'));
+      }
+    }
+
+    async function updateScore(points, style) {
+      simulationState.score += points;
+      scoreDisplay.textContent = simulationState.score;
+      if (style) simulationState.path.push(style);
+
+      if (currentRoomCode && participantDocId) {
+        try {
+          await updateDoc(doc(db, `rooms/${currentRoomCode}/participants/${participantDocId}`), {
+            score: simulationState.score,
+            name: simulationState.name
+          });
+        } catch (e) {
+          console.warn('No se pudo actualizar score:', e);
+        }
+      }
+    }
+
+    function displayLeaderboard(roomCode) {
+      const qRef = collection(db, `rooms/${roomCode}/participants`);
+      onSnapshot(qRef, (snap)=>{
+        const arr = [];
+        snap.forEach(d=> arr.push({ id:d.id, ...d.data() }));
+        arr.sort((a,b)=> (b.score||0) - (a.score||0));
+
+        const labels = arr.map(p=> p.name||'—');
+        const data = arr.map(p=> p.score||0);
+        const bg = arr.map(()=> '#a0aec0');
+
+        if (leaderboardChart) leaderboardChart.destroy();
+        leaderboardChart = new Chart(leaderboardChartCanvas, {
+          type:'bar',
+          data:{ labels, datasets:[{ label:'Puntaje', data, backgroundColor:bg, borderColor:bg, borderWidth:1 }]},
+          options:{ indexAxis:'y', scales:{ x:{ beginAtZero:true }}, plugins:{ legend:{ display:false }}}
+        });
+      });
+    }
+
+    // -------------------------------
+    // FLUJO (crear/unirse/iniciar)
+    // -------------------------------
+    hostCreateBtn.addEventListener('click', async ()=>{
+      const ok = await ensureAuth();
+      if (!ok) return alert('No se pudo autenticar.');
+
+      const code = generateRoomCode();
+      currentRoomCode = code;
+      isHost = true;
+
+      await setDoc(doc(db, `rooms/${code}`), { started:false, createdAt: Date.now(), hostUid: userId });
+
+      modeScreen.classList.add('hidden');
+      hostLobby.classList.remove('hidden');
+      hostCodeEl.textContent = code;
+      hostReadyTip.textContent = 'El botón se habilita cuando hay al menos 1 participante.';
+
+      onSnapshot(collection(db, `rooms/${code}/participants`), (snap)=>{
+        const items = [];
+        let count = 0;
+        snap.forEach(d=>{
+          const data = d.data();
+          items.push(`<li class="p-3 border rounded-lg flex items-center justify-between"><span>${data.name||'—'}</span><span class="text-xs text-gray-500">Puntaje: ${data.score||0}</span></li>`);
+          count++;
+        });
+        hostListEl.innerHTML = items.join('') || '<li class="text-gray-400">Sin participantes aún…</li>';
+        hostStartBtn.disabled = count===0;
+      });
+    });
+
+    hostStartBtn.addEventListener('click', async ()=>{
+      if (!currentRoomCode) return;
+      await updateDoc(doc(db, `rooms/${currentRoomCode}`), { started:true });
+      displayName = 'Anfitrión';
+      const pRef = await addDoc(collection(db, `rooms/${currentRoomCode}/participants`), {
+        uid: userId, name: displayName, score:0, joinedAt: Date.now()
+      });
+      participantDocId = pRef.id;
+      simulationStartForCurrentClient();
+    });
+
+    hostCancelBtn.addEventListener('click', async ()=>{
+      if (currentRoomCode) {
+        try { await deleteDoc(doc(db, `rooms/${currentRoomCode}`)); } catch {}
+      }
+      location.reload();
+    });
+
+    joinBtn.addEventListener('click', async ()=>{
+      const name = joinName.value.trim();
+      const code = joinCode.value.trim().toUpperCase();
+      if (!name) return alert('Escribe tu nombre');
+      if (!code || code.length!==6) return alert('Código de sala inválido (6 letras).');
+
+      const ok = await ensureAuth();
+      if (!ok) return alert('No se pudo autenticar.');
+
+      const roomDoc = await getDoc(doc(db, `rooms/${code}`));
+      if (!roomDoc.exists()) return alert('Sala no encontrada. Verifica el código.');
+
+      currentRoomCode = code;
+      displayName = name;
+      isHost = false;
+
+      const pRef = await addDoc(collection(db, `rooms/${code}/participants`), {
+        uid: userId, name, score:0, joinedAt: Date.now()
+      });
+      participantDocId = pRef.id;
+
+      onSnapshot(doc(db, `rooms/${code}`), (snap)=>{
+        const data = snap.data();
+        if (data?.started) simulationStartForCurrentClient();
+      });
+
+      onSnapshot(collection(db, `rooms/${code}/participants`), (snap)=>{
+        const items = [];
+        snap.forEach(d=>{
+          const data = d.data();
+          items.push(`<li class="p-3 border rounded-lg flex items-center justify-between"><span>${data.name||'—'}</span><span class="text-xs text-gray-500">Puntaje: ${data.score||0}</span></li>`);
+        });
+        participantListEl.innerHTML = items.join('') || '<li class="text-gray-400">Sin participantes…</li>';
+      });
+
+      modeScreen.classList.add('hidden');
+      participantLobby.classList.remove('hidden');
+      participantNameWait.textContent = name;
+      roomCodeWait.textContent = code;
+    });
+
+    leaveRoomBtn.addEventListener('click', async ()=>{
+      if (currentRoomCode && participantDocId) {
+        try { await deleteDoc(doc(db, `rooms/${currentRoomCode}/participants/${participantDocId}`)); } catch {}
+      }
+      location.reload();
+    });
+
+    function simulationStartForCurrentClient() {
+      hostLobby.classList.add('hidden');
+      participantLobby.classList.add('hidden');
+      simulationContainer.classList.remove('hidden');
+
+      simulationState = { name: displayName || 'Participante', score: 0, dataShown: {}, path: [] };
+
+      participantNameDisplay.textContent = `Simulación para: ${simulationState.name}`;
+      roomLabel.textContent = currentRoomCode ? `Sala: ${currentRoomCode}` : '';
+      scoreDisplay.textContent = '0';
+
+      showNode(1);
+    }
+  </script>
+
+</body>
+</html>
